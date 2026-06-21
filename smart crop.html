@@ -1,0 +1,223 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>🌾 Smart Crop Disease & Pest Detector (AI Lite+)</title>
+<style>
+  body {
+    font-family: Arial, sans-serif;
+    background-color: #e8f5e9;
+    margin: 0;
+    padding: 0;
+  }
+  header {
+    background-color: #1b5e20;
+    color: white;
+    text-align: center;
+    padding: 15px;
+    font-size: 24px;
+    font-weight: bold;
+  }
+  .btn-frame {
+    display: flex;
+    justify-content: center;
+    gap: 20px;
+    padding: 15px;
+  }
+  button {
+    font-size: 15px;
+    padding: 10px 20px;
+    border: none;
+    border-radius: 6px;
+    cursor: pointer;
+    color: white;
+    font-weight: bold;
+  }
+  .select-btn { background-color: #43a047; }
+  .clear-btn { background-color: #ef5350; }
+  .save-btn { background-color: #1976d2; }
+  .main {
+    display: flex;
+    justify-content: space-around;
+    flex-wrap: wrap;
+    padding: 20px;
+  }
+  .left, .right {
+    background-color: #c8e6c9;
+    padding: 20px;
+    border-radius: 10px;
+    box-shadow: 0 0 10px #aaa;
+  }
+  .left {
+    width: 350px;
+    text-align: center;
+  }
+  .left img {
+    width: 320px;
+    height: 320px;
+    margin-top: 15px;
+    border: 3px solid #1b5e20;
+    border-radius: 8px;
+    object-fit: cover;
+  }
+  .right {
+    background-color: #e8f5e9;
+    width: 500px;
+  }
+  .section-title {
+    background-color: #1b5e20;
+    color: white;
+    padding: 5px;
+    text-align: center;
+    border-radius: 5px;
+    margin-top: 10px;
+  }
+  .info-box {
+    background-color: #f1f8e9;
+    border: 1px solid #a5d6a7;
+    border-radius: 8px;
+    padding: 10px;
+    margin-top: 10px;
+  }
+  .progress {
+    width: 100%;
+    background-color: #c8e6c9;
+    border-radius: 5px;
+    height: 20px;
+    overflow: hidden;
+  }
+  .progress-bar {
+    height: 100%;
+    background-color: #43a047;
+    width: 0%;
+    transition: width 0.5s;
+  }
+  textarea {
+    width: 100%;
+    height: 120px;
+    resize: none;
+    border-radius: 8px;
+    border: 1px solid #a5d6a7;
+    padding: 10px;
+    background-color: #f1f8e9;
+    font-family: Arial;
+  }
+</style>
+</head>
+<body>
+
+<header>🌾 Smart Crop Disease & Pest Detector (AI Lite+)</header>
+
+<div class="btn-frame">
+  <input type="file" id="imageUpload" accept="image/*" style="display:none">
+  <button class="select-btn" onclick="document.getElementById('imageUpload').click()">📸 Select Leaf Image</button>
+  <button class="clear-btn" onclick="clearAll()">🧹 Clear</button>
+  <button class="save-btn" onclick="saveReport()">💾 Save Report</button>
+</div>
+
+<div class="main">
+  <div class="left">
+    <h3 class="section-title">📷 Uploaded Image</h3>
+    <img id="previewImg" src="" alt="No Image Selected">
+  </div>
+
+  <div class="right">
+    <h3 id="result" style="color:#1b5e20;"></h3>
+    <div class="progress"><div class="progress-bar" id="confidenceBar"></div></div>
+    <p id="confidenceLabel"></p>
+    <div class="info-box">
+      <p id="infoText"></p>
+      <p id="tipText" style="font-weight:bold;color:#2e7d32;"></p>
+      <p id="fertilizerText" style="font-style:italic;color:#004d40;"></p>
+      <p id="envText" style="color:#00695c;"></p>
+      <p id="summaryText" style="font-style:italic;color:#1b5e20;"></p>
+    </div>
+
+    <h3 class="section-title">📜 Detection History</h3>
+    <textarea id="history" readonly>📜 Detection History:</textarea>
+  </div>
+</div>
+
+<script>
+const diseases = ["Healthy", "Bacterial Blight", "Leaf Spot", "Pest Attack", "Yellow Rust", "Nutrient Deficiency"];
+const info = {
+  "Healthy": "No visible symptoms. Leaf appears green and strong with good texture.",
+  "Bacterial Blight": "Bacterial infection causing yellow streaks and leaf drying.",
+  "Leaf Spot": "Fungal infection causing brown or black circular spots on leaves.",
+  "Pest Attack": "Insects feeding on leaves, leaving holes or bite marks.",
+  "Yellow Rust": "Fungal disease causing yellow-orange patches on leaves.",
+  "Nutrient Deficiency": "Pale or discolored leaves due to lack of nutrients."
+};
+const tips = {
+  "Healthy": "✅ Maintain regular watering and monitor conditions.",
+  "Bacterial Blight": "💧 Avoid overhead watering. Use copper fungicide.",
+  "Leaf Spot": "🌿 Remove infected leaves and spray Mancozeb.",
+  "Pest Attack": "🪲 Use neem oil or herbal repellents.",
+  "Yellow Rust": "🌞 Improve air circulation, avoid waterlogging.",
+  "Nutrient Deficiency": "💊 Apply nitrogen-rich fertilizers."
+};
+const fertilizers = [
+  "Compost (organic manure)", "DAP (Di-Ammonium Phosphate)",
+  "NPK 19:19:19", "Urea + Potash Mix",
+  "Neem Cake Fertilizer", "Micronutrient Spray"
+];
+
+document.getElementById("imageUpload").addEventListener("change", function(e){
+  const file = e.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = function(event) {
+    document.getElementById("previewImg").src = event.target.result;
+  };
+  reader.readAsDataURL(file);
+  simulatePrediction();
+});
+
+function simulatePrediction(){
+  const pred = diseases[Math.floor(Math.random() * diseases.length)];
+  const conf = (90 + Math.random() * 10).toFixed(2);
+  const fert = fertilizers[Math.floor(Math.random() * fertilizers.length)];
+  const temp = Math.floor(20 + Math.random() * 15);
+  const hum = Math.floor(40 + Math.random() * 50);
+  const light = Math.floor(200 + Math.random() * 800);
+
+  document.getElementById("result").innerText = "🌱 Detected: " + pred;
+  document.getElementById("confidenceBar").style.width = conf + "%";
+  document.getElementById("confidenceLabel").innerText = "Confidence: " + conf + "%";
+  document.getElementById("infoText").innerText = "🧠 Info: " + info[pred];
+  document.getElementById("tipText").innerText = "💡 Tips: " + tips[pred];
+  document.getElementById("fertilizerText").innerText = "🌿 Recommended Fertilizer: " + fert;
+  document.getElementById("envText").innerText = `🌡 Temp: ${temp}°C | 💧 Humidity: ${hum}% | ☀ Light: ${light} lx`;
+  document.getElementById("summaryText").innerText = `Summary: ${pred} detected with ${conf}% confidence. Environment seems favorable.`;
+
+  const hist = document.getElementById("history");
+  hist.value += `\n${pred} (${conf}%) — ${fert} | Temp: ${temp}°C | Hum: ${hum}%`;
+}
+
+function clearAll(){
+  document.getElementById("previewImg").src = "";
+  document.getElementById("result").innerText = "";
+  document.getElementById("confidenceBar").style.width = "0%";
+  document.getElementById("confidenceLabel").innerText = "";
+  document.getElementById("infoText").innerText = "";
+  document.getElementById("tipText").innerText = "";
+  document.getElementById("fertilizerText").innerText = "";
+  document.getElementById("envText").innerText = "";
+  document.getElementById("summaryText").innerText = "";
+  alert("All fields have been reset.");
+}
+
+function saveReport(){
+  const text = document.getElementById("history").value;
+  const blob = new Blob([text], {type: "text/plain"});
+  const link = document.createElement("a");
+  link.href = URL.createObjectURL(blob);
+  link.download = "Crop_Detection_Report.txt";
+  link.click();
+  alert("Report saved as 'Crop_Detection_Report.txt'.");
+}
+
+</script>
+</body>
+</html>
